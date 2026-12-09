@@ -1,7 +1,7 @@
-from django.shortcuts import render
-from django.http.response import Http404
-from .models import Product
-from django.urls import reverse
+from django.shortcuts import render, redirect
+from django.http.request import HttpRequest
+from django.http.response import JsonResponse
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 # Create your views here.
 
 temp_data = [
@@ -19,17 +19,25 @@ temp_data = [
 ]
 
 
+@require_http_methods(["GET", "POST"])
+def product_list(request: HttpRequest):
+    if request.POST:
+        
+        return
+    
+    data = temp_data[:]
+    max_price = request.GET.get("max_price")
 
-def product_list(request):
-    # data = Product.objects.all()
+    if max_price:
+        for pr in temp_data:
+            if pr["price"] >= int(max_price):
+                data.remove(pr)
 
-    url = reverse("product_details", kwargs={"pk":7})
-    print(url)
     
     return render(
         request,
         "products/product_list.html",
-        {"products": temp_data},
+        {"products": data},
     )
 
 
@@ -43,11 +51,36 @@ def product_details(request, pk ):
             break
 
     if not data:
-        return Http404(f"product with {pk} does not exist.")
-
+       return redirect("products:list")
 
     return render(
        request,
        "products/product_details.html",
        {"data": data}
     )
+
+
+def product_json(request, pk:int):
+    data = {}
+
+    for i in temp_data:
+        if i["id"] == pk:
+            data = i
+            break
+
+
+    if not data:
+        return JsonResponse(
+            {
+            "error":  f"product with ID: '{pk} does not exist.",
+            "status_code": 404,
+            }
+        )    
+
+    return JsonResponse({
+        "id": data["id"],
+        "name": data["name"],
+        "price": data["price"],
+        "stock": data["stock"],
+
+    })
